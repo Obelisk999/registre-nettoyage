@@ -1,0 +1,30 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}Journaux de suivi de nettoyage{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'registre/style.css' %}">
+<link rel="stylesheet" href="{% static 'registre/compte.css' %}">
+</head>
+<body>
+<div class="page">
+{% if user.is_authenticated %}
+  <form class="compte no-print" method="post" action="{% url 'deconnexion' %}">
+    {% csrf_token %}
+    <span>Connecté : <strong>{{ user.get_username }}</strong></span>
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}">Administration</a>{% endif %}
+    <button type="submit" class="secondaire btn-ligne">Se déconnecter</button>
+  </form>
+{% endif %}
+  <div class="logo-entete">
+    <img src="{% static 'registre/logo_adp.png' %}" alt="Entreprise ADP Djibouti" class="logo-adp">
+  </div>
+{% for message in messages %}
+  <p class="message {{ message.tags }}" role="status">{{ message }}</p>
+{% endfor %}
+{% block contenu %}{% endblock %}
+</div>
+{% block script %}{% endblock %}
+</body>
+</html>

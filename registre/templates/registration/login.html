@@ -1,0 +1,15 @@
+{% extends "registre/base.html" %}
+{% block titre %}Connexion – Journal de suivi de nettoyage{% endblock %}
+{% block contenu %}
+  <form class="connexion" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <h1>Journal de suivi de nettoyage</h1>
+{% if form.errors %}
+    <p class="message error" role="alert">Nom d'utilisateur ou mot de passe incorrect.</p>
+{% endif %}
+    <label>Nom d'utilisateur <input type="text" name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label>Mot de passe <input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">Se connecter</button>
+  </form>
+{% endblock %}

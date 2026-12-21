@@ -1,0 +1,58 @@
+:root { --bleu:#1f4e79; --bleu-clair:#d6e4f0; --bordure:#333; --fond:#fff; --texte:#1a1a1a; --rouge:#b3261e; }
+* { box-sizing: border-box; }
+body { font-family: Arial, Helvetica, sans-serif; color: var(--texte); background: var(--fond); margin:0; padding:16px; font-size:14px; }
+.page { max-width:1200px; margin:0 auto; }
+h1 { color: var(--bleu); font-size: 20px; }
+.entete { display:flex; flex-wrap:wrap; gap:12px 24px; justify-content:space-between; margin-bottom:16px; }
+.entete label { display:flex; align-items:center; gap:6px; }
+h2 { color:var(--bleu); font-size:16px; margin:32px 0 8px; padding-bottom:4px; border-bottom:2px solid var(--bleu-clair); }
+.agent { font-style:italic; margin:0 0 8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.agent input { font-style:normal; }
+.tableau { overflow-x:auto; margin-bottom:4px; }
+table { border-collapse:collapse; width:100%; min-width:800px; }
+th, td { border:1px solid var(--bordure); padding:0; }
+th { background:var(--bleu-clair); font-size:12px; padding:6px 4px; text-align:center; }
+th.fonce { background:var(--bleu); color:#fff; }
+td input, td select { width:100%; border:none; background:transparent; padding:10px 4px; font:inherit; min-height:44px; }
+td input:focus, td select:focus, .entete input:focus { outline:2px solid var(--bleu); outline-offset:-2px; background:#f3f8fc; }
+.entete input, .agent input, .pied input { font:inherit; border:none; border-bottom:1px solid var(--bordure); padding:4px; background:transparent; }
+.note { font-style:italic; margin:12px 0; line-height:1.5; color:#444; }
+.pied { display:flex; flex-wrap:wrap; gap:12px 32px; margin-top:16px; }
+.pied label { display:flex; align-items:center; gap:6px; }
+.actions { margin-top:32px; display:flex; gap:12px; flex-wrap:wrap; }
+button, a.btn { font:inherit; padding:10px 20px; border-radius:6px; cursor:pointer; border:1px solid var(--bleu); background:var(--bleu); color:#fff; text-decoration:none; display:inline-block; }
+button.secondaire, a.btn.secondaire { background:#fff; color:var(--bleu); }
+button.danger { background:#fff; color:var(--rouge); border-color:var(--rouge); }
+button:focus-visible, a.btn:focus-visible { outline:3px solid #f0a500; outline-offset:2px; }
+.boutons-ligne { margin:8px 0 20px; display:flex; gap:8px; flex-wrap:wrap; }
+.btn-ligne { font-size:13px; padding:6px 12px; }
+.liste td, .liste th { padding:8px; }
+.cell-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.vide { padding:24px; text-align:center; font-style:italic; }
+
+/* ---- Logo ADP ---- */
+.logo-entete { text-align: center; margin-bottom: 12px; }
+.logo-adp { max-width: 320px; width: 100%; height: auto; display: inline-block; }
+@media print {
+  .logo-adp { max-width: 260px; }
+}
+
+@media print {
+  .actions, .boutons-ligne, .no-print { display:none; }
+  body { padding:0; }
+  h2 { page-break-before: auto; margin-top:20px; }
+  table { page-break-inside: avoid; }
+}
+
+/* ---- Journal de nettoyage : bouton « Tâches » avec cases à cocher ---- */
+details.taches { min-width: 200px; }
+details.taches summary { cursor: pointer; padding: 10px 8px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; list-style: none; color: var(--bleu); font-weight: bold; }
+details.taches summary::-webkit-details-marker { display: none; }
+details.taches summary::after { content: "▾"; }
+details.taches[open] summary::after { content: "▴"; }
+details.taches summary.rempli { color: var(--texte); font-weight: normal; }
+.liste-taches { display: grid; gap: 4px; padding: 6px 8px 10px; border-top: 1px dashed var(--bordure); background: #f7fafd; }
+.liste-taches label { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.liste-taches label:hover { background: var(--bleu-clair); }
+.liste-taches input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: none; }
+td select { cursor: pointer; }

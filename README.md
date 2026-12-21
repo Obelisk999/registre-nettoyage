@@ -1,0 +1,56 @@
+# Registre de nettoyage – version Django
+
+## Mettre en ligne (GitHub + Neon + Render)
+
+### 1. Envoyer le code sur GitHub
+1. Crée un compte sur https://github.com et installe **GitHub Desktop** (https://desktop.github.com).
+2. Dans GitHub Desktop : *File > Add local repository*, choisis le dossier `registre_django`, puis *create a repository*.
+3. Clique sur *Publish repository* et laisse **Keep this code private** coché.
+
+N'utilise pas le glisser-déposer du site GitHub : il enverrait aussi le dossier `.venv`.
+
+### 2. Créer la base de données sur Neon
+1. Crée un compte sur https://neon.com, puis un projet, région **Europe (Frankfurt)**.
+2. Clique sur *Connect* et copie l'adresse qui commence par `postgresql://`.
+
+Cette adresse contient le mot de passe de la base : ne la partage pas et ne la mets pas dans le code.
+
+### 3. Déployer sur Render
+1. Crée un compte sur https://render.com avec ton compte GitHub.
+2. *New > Blueprint*, puis choisis ton dépôt. Render lit le fichier `render.yaml`.
+3. Remplis les valeurs demandées :
+   - `DATABASE_URL` : l'adresse copiée depuis Neon
+   - `ADMIN_USERNAME` : ton nom d'administrateur
+   - `ADMIN_PASSWORD` : un mot de passe long et unique (s'il est trop simple, le déploiement s'arrête)
+4. Attends la fin du déploiement, puis ouvre l'adresse `https://….onrender.com`.
+5. Connecte-toi, puis supprime `ADMIN_PASSWORD` dans *Environment* : il ne sert plus.
+
+### 4. Reprendre les journaux de WampServer
+1. WampServer démarré, lance dans PowerShell (sur une seule ligne) :
+
+   ```powershell
+   C:\wamp64\bin\php\php8.3.28\php.exe C:\wamp64\www\registre_nettoyage_modifie2\registre_django\outils\exporter_mysql.php C:\wamp64\www\registre_nettoyage_modifie2 "$env:USERPROFILE\Desktop\export_registre.json"
+   ```
+
+2. Sur le site, connecté en administrateur, clique sur **Importer l'ancien registre** et choisis ce fichier.
+
+Fais l'import **avant** de créer un journal en ligne : il est refusé si le registre n'est pas vide.
+
+### 5. Créer les comptes des agents
+*Administration > Utilisateurs > Ajouter*. Laisse « Statut équipe » et « Statut super-utilisateur » décochés.
+Tout utilisateur connecté peut ajouter, modifier et supprimer des journaux.
+
+## Modifier les zones, les tâches ou les horaires
+Modifie `registre/parametres.py`, puis envoie le changement avec GitHub Desktop : Render redéploie tout seul.
+
+## Lancer sur ton ordinateur
+Dans le dossier `registre_django` :
+
+```powershell
+$env:DEBUG='1'
+.venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py createsuperuser
+.venv\Scripts\python.exe manage.py runserver
+```
+
+Tests : `.venv\Scripts\python.exe manage.py test` (avec `DEBUG` à 1).

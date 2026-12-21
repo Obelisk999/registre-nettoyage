@@ -1,0 +1,163 @@
+{% extends "registre/base.html" %}
+{% block titre %}{{ titre }} – Journal de suivi de nettoyage{% endblock %}
+{% block contenu %}
+<form id="journal">
+  <h1>{{ titre }}</h1>
+  <p><strong>Journal de suivi de nettoyage – Service d’entretien – Hôpital AL SHIFA</strong></p>
+  <input type="hidden" name="id" value="{{ journal.pk|default:0 }}">
+
+  <div class="entete">
+    <label>Date : <input type="date" name="date_journal" value="{{ date|date:'Y-m-d' }}"></label>
+    <label>Agent chargé Matin : <input type="text" name="agent_matin" maxlength="100" value="{{ journal.agent_matin }}"></label>
+    <label>Agent chargé Après-midi : <input type="text" name="agent_apres_midi" maxlength="100" value="{{ journal.agent_apres_midi }}"></label>
+    <label>Agent chargé Soir : <input type="text" name="agent_soir" maxlength="100" value="{{ journal.agent_soir }}"></label>
+    <label>Superviseur / Chef d’équipe : <input type="text" name="superviseur" maxlength="100" value="{{ journal.superviseur }}"></label>
+  </div>
+
+  <p class="note">Pour chaque zone : saisissez l’agent affecté, puis cliquez sur « Choisir les tâches » et cochez toutes les tâches réalisées. Les zones laissées vides ne sont pas enregistrées.</p>
+
+{% for t in tableaux %}
+  <h2>Équipe {{ t.equipe }} ({{ t.debut }} – {{ t.fin }})</h2>
+  <div class="tableau">
+    <table id="{{ t.id }}" data-equipe="{{ t.equipe }}">
+      <thead>
+        <tr>
+          <th class="fonce">Zone de nettoyage</th>
+          <th class="fonce">Agent affecté</th>
+          <th class="fonce">Les tâches</th>
+          <th class="fonce">Début intervention</th>
+          <th class="fonce">Fin intervention</th>
+          <th class="fonce">Observation</th>
+        </tr>
+      </thead>
+      <tbody>
+{% for l in t.lignes %}
+        <tr>
+          <td><input type="text" data-champ="zone" maxlength="100" aria-label="Zone" value="{{ l.zone }}"></td>
+          <td><input type="text" data-champ="agent_affecte" maxlength="100" aria-label="Agent affecté" value="{{ l.agent }}" placeholder="Nom de l'agent"></td>
+          <td>
+            <details class="taches">
+              <summary class="{% if l.resume %}rempli{% endif %}">{{ l.resume|default:"Choisir les tâches" }}</summary>
+              <div class="liste-taches">
+{% for tache, cochee in l.options %}
+                <label><input type="checkbox" value="{{ tache }}"{% if cochee %} checked{% endif %}> {{ tache }}</label>
+{% endfor %}
+              </div>
+            </details>
+            <input type="hidden" data-champ="taches" value="{{ l.taches }}">
+          </td>
+          <td><input type="time" data-champ="heure_debut" aria-label="Début intervention" value="{{ l.debut }}"></td>
+          <td><input type="time" data-champ="heure_fin" aria-label="Fin intervention" value="{{ l.fin }}"></td>
+          <td><input type="text" data-champ="observation" aria-label="Observation" value="{{ l.observation }}"></td>
+        </tr>
+{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="boutons-ligne">
+    <button type="button" class="secondaire btn-ligne" data-ajout="{{ t.id }}">+ Ajouter une zone</button>
+    <button type="button" class="secondaire btn-ligne" data-supprime="{{ t.id }}">− Supprimer la dernière zone</button>
+  </div>
+{% endfor %}
+
+  <div class="actions">
+    <button type="submit">{% if journal %}Enregistrer les modifications{% else %}Enregistrer{% endif %}</button>
+    <a class="btn secondaire" href="{% url 'liste' %}">Retour à la liste</a>
+    <button type="button" class="secondaire" onclick="window.print()">Imprimer</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block script %}
+<script>
+  // Met à jour le résumé et le champ caché quand on coche / décoche une tâche
+  function majTaches(det) {
+    var choisies = [];
+    det.querySelectorAll('input[type=checkbox]').forEach(function (c) {
+      if (c.checked) { choisies.push(c.value); }
+    });
+    det.parentNode.querySelector('input[type=hidden]').value = choisies.join(' | ');
+    var resume = det.querySelector('summary');
+    resume.textContent = choisies.length ? choisies.join(', ') : 'Choisir les tâches';
+    resume.classList.toggle('rempli', choisies.length > 0);
+  }
+
+  document.addEventListener('change', function (e) {
+    if (e.target.matches('details.taches input[type=checkbox]')) {
+      majTaches(e.target.closest('details'));
+    }
+  });
+
+  // Ajouter / supprimer la dernière zone (fonctionne pour les 3 tableaux)
+  document.addEventListener('click', function (e) {
+    var btnAjout = e.target.closest('[data-ajout]');
+    var btnSupprime = e.target.closest('[data-supprime]');
+
+    if (btnAjout) {
+      var corps = document.querySelector('#' + btnAjout.dataset.ajout + ' tbody');
+      var copie = corps.lastElementChild.cloneNode(true);
+      copie.querySelectorAll('input').forEach(function (champ) {
+        if (champ.type === 'checkbox') {
+          champ.checked = false;
+        } else if (champ.type !== 'time') { // on garde les horaires
+          champ.value = '';
+        }
+      });
+      copie.querySelectorAll('details.taches').forEach(function (d) {
+        d.open = false;
+        majTaches(d);
+      });
+      corps.appendChild(copie);
+    }
+
+    if (btnSupprime) {
+      var corps2 = document.querySelector('#' + btnSupprime.dataset.supprime + ' tbody');
+      if (corps2.children.length > 1) {
+        corps2.removeChild(corps2.lastElementChild);
+      } else {
+        alert('Il faut garder au moins une zone.');
+      }
+    }
+  });
+
+  // Enregistrer (ajout ou modification selon le champ caché "id")
+  document.getElementById('journal').addEventListener('submit', function (e) {
+    e.preventDefault();
+
+    var resultat = Object.fromEntries(new FormData(e.target));
+    resultat.zones = [];
+    document.querySelectorAll('table[data-equipe]').forEach(function (table) {
+      table.querySelectorAll('tbody tr').forEach(function (tr) {
+        var ligne = { equipe: table.dataset.equipe };
+        tr.querySelectorAll('[data-champ]').forEach(function (champ) {
+          ligne[champ.dataset.champ] = champ.value;
+        });
+        resultat.zones.push(ligne);
+      });
+    });
+
+    var bouton = e.target.querySelector('button[type=submit]');
+    bouton.disabled = true; // évite un double enregistrement
+
+    fetch('{% url "enregistrer" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+      body: JSON.stringify(resultat)
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (rep) {
+      if (rep.ok) {
+        alert('Journal n° ' + rep.id + ' ' + rep.action + '.');
+        window.location.href = '{% url "liste" %}';
+      } else {
+        bouton.disabled = false;
+        alert('Erreur : ' + rep.message);
+      }
+    })
+    .catch(function () {
+      bouton.disabled = false;
+      alert('Enregistrement impossible. Vérifie ta connexion internet. Si le problème continue, reconnecte-toi dans un autre onglet.');
+    });
+  });
+</script>
+{% endblock %}

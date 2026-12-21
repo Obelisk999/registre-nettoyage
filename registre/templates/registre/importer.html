@@ -1,0 +1,14 @@
+{% extends "registre/base.html" %}
+{% block titre %}Importer l'ancien registre{% endblock %}
+{% block contenu %}
+  <h1>Importer l'ancien registre</h1>
+  <p>Choisis le fichier <strong>export_registre.json</strong> créé par l'outil d'export. Le registre doit être vide.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <p><input type="file" name="fichier" accept=".json" aria-label="Fichier à importer" required></p>
+    <div class="actions">
+      <button type="submit">Importer</button>
+      <a class="btn secondaire" href="{% url 'liste' %}">Retour à la liste</a>
+    </div>
+  </form>
+{% endblock %}

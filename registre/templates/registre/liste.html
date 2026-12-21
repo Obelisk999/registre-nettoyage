@@ -1,0 +1,78 @@
+{% extends "registre/base.html" %}
+{% block contenu %}
+  <h1>Journal de suivi de nettoyage – Journaux enregistrés</h1>
+
+  <p>
+    <a class="btn" href="{% url 'nouveau' %}">+ Nouveau journal</a>
+{% if user.is_superuser and not journaux %}
+    <a class="btn secondaire" href="{% url 'importer' %}">Importer l'ancien registre</a>
+{% endif %}
+  </p>
+
+  <div class="tableau">
+    <table class="liste">
+      <thead>
+        <tr>
+          <th>N°</th>
+          <th>Date</th>
+          <th>Agent Matin</th>
+          <th>Agent Après-midi</th>
+          <th>Agent Soir</th>
+          <th>Superviseur / Chef d’équipe</th>
+          <th>Zones</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+{% for j in journaux %}
+        <tr>
+          <td>{{ j.pk }}</td>
+          <td>{{ j.date_journal|date:"d/m/Y" }}</td>
+          <td>{{ j.agent_matin }}</td>
+          <td>{{ j.agent_apres_midi }}</td>
+          <td>{{ j.agent_soir }}</td>
+          <td>{{ j.superviseur }}</td>
+          <td>{{ j.nb_zones }}</td>
+          <td>
+            <div class="cell-actions">
+              <a class="btn secondaire btn-ligne" href="{% url 'modifier' j.pk %}">Modifier</a>
+              <button type="button" class="danger btn-ligne" data-numero="{{ j.pk }}" data-supprimer="{% url 'supprimer' j.pk %}">Supprimer</button>
+            </div>
+          </td>
+        </tr>
+{% empty %}
+        <tr><td colspan="8" class="vide">Aucun journal enregistré pour le moment.</td></tr>
+{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
+
+{% block script %}
+<script>
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-supprimer]');
+    if (!btn) { return; }
+
+    if (!confirm('Supprimer définitivement le journal n° ' + btn.dataset.numero + ' et toutes ses zones ?')) {
+      return;
+    }
+
+    fetch(btn.dataset.supprimer, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (rep) {
+      if (rep.ok) {
+        window.location.reload();
+      } else {
+        alert('Erreur : ' + rep.message);
+      }
+    })
+    .catch(function () {
+      alert('Suppression impossible. Vérifie ta connexion internet, puis recharge la page.');
+    });
+  });
+</script>
+{% endblock %}
