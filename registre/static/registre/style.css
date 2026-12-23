@@ -104,7 +104,9 @@ button.puce[aria-pressed=true] { background: var(--encre); border-color: var(--e
 .durees { grid-column: 1 / -1; }
 .valider { position: sticky; bottom: 0; background: var(--fond); border-top: 1px solid var(--trait); padding: 14px 0; display: flex; flex-wrap: wrap; gap: 12px; }
 .valider .message { flex: 1 0 100%; margin: 0; }
-.valider button, .valider .btn { min-height: 62px; }
+.valider + .actions { padding-top: 14px; }
+.valider + .actions > * { min-height: 56px; }
+.valider button { min-height: 62px; }
 .valider button[type=submit] { flex: 1 1 260px; font-size: 21px; }
 
 /* Bureau : suivi du jour */
@@ -121,7 +123,7 @@ button.puce[aria-pressed=true] { background: var(--encre); border-color: var(--e
 .avancement strong { font-size: 44px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .colonnes { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
 .colonnes.egales { grid-template-columns: 1fr 1fr; margin-top: 32px; }
-.defile { overflow-x: auto; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; }
+.defile { position: relative; overflow-x: auto; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; min-width: 640px; }
 thead th { text-align: left; font-size: 15px; padding: 12px 14px; background: var(--encre); color: var(--blanc); }
 .grille { table-layout: fixed; }
@@ -129,6 +131,7 @@ thead th { text-align: left; font-size: 15px; padding: 12px 14px; background: va
 .grille tr + tr { border-top: 1px solid #e8e2df; }
 .grille td { padding: 4px; vertical-align: top; }
 .titre-etage th { text-align: left; background: #ebe5e2; padding: 7px 14px; font-size: 15px; }
+.titre-etage span { position: sticky; left: 14px; }
 .grille td a { display: block; border-radius: 6px; padding: 5px 10px; text-decoration: none; font-size: 15px; line-height: 1.3; }
 .grille td a + a { margin-top: 4px; }
 .fait { background: var(--vert-clair); color: #0e4a2b; }
@@ -144,7 +147,8 @@ aside section { margin-bottom: 32px; }
 .responsables input { margin-bottom: 12px; }
 
 /* Bureau : listes et données */
-.lignes td { padding: 10px 14px; border-top: 1px solid #e8e2df; vertical-align: middle; overflow-wrap: anywhere; }
+.lignes td { padding: 10px 14px; border-top: 1px solid #e8e2df; vertical-align: middle; overflow-wrap: break-word; }
+.large { min-width: 980px; }
 .lignes td:first-child:not(.vide) { white-space: nowrap; overflow-wrap: normal; }
 .lignes td.vide { padding: 40px; text-align: center; }
 .defile + nav { margin-top: 16px; }
@@ -173,6 +177,13 @@ dialog .actions { justify-content: flex-end; }
   .connexion { justify-content: flex-start; }
   .trajet { grid-template-columns: 1fr; }
   .trajet li + li::before { content: "↓"; left: 50%; top: -36px; transform: translateX(-50%); }
+  .barre { justify-content: space-between; }
+  .marque img { width: 120px; }
+  .barre nav { order: 3; flex: 0 0 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .barre nav a { flex: none; }
+  .grille { min-width: 580px; }
+  .grille tr > th:first-child:not([colspan]) { position: sticky; left: 0; width: 132px; background: var(--blanc); overflow-wrap: break-word; }
+  .grille thead tr > th:first-child { background: var(--encre) !important; }
   .avancement { gap: 14px; }
   .avancement strong { font-size: 30px; }
   .avancement small { display: block; }

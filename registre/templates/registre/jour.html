@@ -34,7 +34,7 @@
       <thead><tr><th scope="col">Zone</th>{% for e in equipes %}<th scope="col">{{ e.nom }}</th>{% endfor %}</tr></thead>
 {% for etage in etages %}
       <tbody>
-        <tr class="titre-etage"><th colspan="4" scope="colgroup">{{ etage.nom }}</th></tr>
+        <tr class="titre-etage"><th colspan="4" scope="colgroup"><span>{{ etage.nom }}</span></th></tr>
 {% for zone in etage.zones %}
         <tr>
           <th scope="row">{{ zone.nom|default:"Zone sans nom" }}</th>

@@ -67,13 +67,17 @@
   <div class="valider">
     <p class="message error" id="erreur" role="alert" hidden></p>
     <button type="submit">Enregistrer</button>
-{% if passage and jour %}
+  </div>
+{% if passage %}
+  <div class="actions">
+{% if jour %}
     <a class="btn secondaire" href="{% url 'nouveau_passage' %}?date={{ jour|date:'Y-m-d' }}&amp;equipe={{ equipe|urlencode }}&amp;zone={{ zone|urlencode:'' }}">Ajouter un autre passage</a>
 {% endif %}
-{% if passage and user.is_staff %}
+{% if user.is_staff %}
     <button type="button" class="danger" data-supprimer="{% url 'supprimer_passage' passage.pk %}" data-question="Supprimer définitivement cet enregistrement ({{ zone }}, {{ passage.agent_affecte }}) ?">Supprimer</button>
 {% endif %}
   </div>
+{% endif %}
 </form>
 {% include "registre/confirmation.html" %}
 {% endblock %}
