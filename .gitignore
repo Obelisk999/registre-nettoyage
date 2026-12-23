@@ -6,3 +6,5 @@ db.sqlite3
 staticfiles/
 # Données réelles : ne jamais les envoyer sur GitHub
 export_registre*.json
+registre_nettoyage_*.json
+registre_nettoyage_*.csv

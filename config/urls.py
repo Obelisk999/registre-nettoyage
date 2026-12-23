@@ -5,11 +5,22 @@ from django.urls import path
 from registre import views
 
 urlpatterns = [
-    path("", views.liste, name="liste"),
-    path("journal/nouveau/", views.formulaire, name="nouveau"),
-    path("journal/<int:id>/", views.formulaire, name="modifier"),
-    path("journal/enregistrer/", views.enregistrer, name="enregistrer"),
-    path("journal/<int:id>/supprimer/", views.supprimer, name="supprimer"),
+    path("", views.accueil, name="accueil"),
+    # Tablettes
+    path("saisie/", views.saisie, name="saisie"),
+    path("saisie/passage/", views.passage, name="nouveau_passage"),
+    path("saisie/passage/<int:id>/", views.passage, name="passage"),
+    path("saisie/enregistrer/", views.enregistrer, name="enregistrer"),
+    # Bureau de l'administratrice
+    path("jour/", views.jour, name="aller_au_jour"),
+    path("jour/<str:date>/", views.jour, name="jour"),
+    path("jour/<str:date>/responsables/", views.responsables, name="responsables"),
+    path("journaux/", views.liste, name="liste"),
+    path("journaux/<int:id>/supprimer/", views.supprimer, name="supprimer"),
+    path("passages/<int:id>/supprimer/", views.supprimer_passage, name="supprimer_passage"),
+    path("donnees/", views.donnees, name="donnees"),
+    path("donnees/sauvegarde.json", views.sauvegarde, name="sauvegarde"),
+    path("donnees/export.csv", views.export_excel, name="export_excel"),
     path("importer/", views.importer, name="importer"),
     path("connexion/", auth_views.LoginView.as_view(), name="connexion"),
     path("deconnexion/", auth_views.LogoutView.as_view(), name="deconnexion"),

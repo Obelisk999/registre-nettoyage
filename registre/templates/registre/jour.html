@@ -1,0 +1,83 @@
+{% extends "registre/base.html" %}
+{% block titre %}Suivi du {{ jour|date:"j F Y" }}{% endblock %}
+{% block classe %}bureau{% endblock %}
+{% block contenu %}
+<div class="tete-jour"{% if jour == aujourdhui %} data-actualiser{% endif %}>
+  <div>
+    <h1>{{ jour|date:"l j F Y"|capfirst }}</h1>
+    <p>Hôpital Al Shifa, service d’entretien{% if jour == aujourdhui %} · journée en cours{% endif %}</p>
+  </div>
+  <div class="outils no-print">
+{% if veille %}    <a class="btn secondaire" href="{% url 'jour' veille|date:'Y-m-d' %}">← Veille</a>{% endif %}
+{% if lendemain %}    <a class="btn secondaire" href="{% url 'jour' lendemain|date:'Y-m-d' %}">Lendemain →</a>{% endif %}
+    <form action="{% url 'aller_au_jour' %}">
+      <input type="date" name="date" aria-label="Aller à une date" value="{{ jour|date:'Y-m-d' }}" max="{{ aujourdhui|date:'Y-m-d' }}" required>
+      <button type="submit" class="secondaire">Afficher</button>
+    </form>
+    <button type="button" class="secondaire" data-imprimer>Imprimer</button>
+  </div>
+</div>
+
+<div class="avancement">
+{% for e in equipes %}
+  <div>
+    <h2>{{ e.nom }} <small>{{ e.debut }} – {{ e.fin }}</small></h2>
+    <p><strong>{{ e.faites }}</strong> / {{ e.total }} zones faites</p>
+    <div class="jauge" aria-hidden="true"><i style="width:{{ e.pourcent }}%"></i></div>
+  </div>
+{% endfor %}
+</div>
+
+<div class="colonnes">
+  <div class="defile">
+    <table class="grille">
+      <thead><tr><th scope="col">Zone</th>{% for e in equipes %}<th scope="col">{{ e.nom }}</th>{% endfor %}</tr></thead>
+{% for etage in etages %}
+      <tbody>
+        <tr class="titre-etage"><th colspan="4" scope="colgroup">{{ etage.nom }}</th></tr>
+{% for zone in etage.zones %}
+        <tr>
+          <th scope="row">{{ zone.nom|default:"Zone sans nom" }}</th>
+{% for case in zone.cases %}
+          <td>
+{% for p in case.passages %}
+            <a class="fait{% if p.observation %} signale{% endif %}" href="{% url 'passage' p.pk %}" title="{{ p.taches }}">
+              <strong>{{ p.agent_affecte|default:"Sans nom" }}</strong>
+              <span>{{ p.heure_debut|time:"H:i" }}{% if p.heure_fin %} – {{ p.heure_fin|time:"H:i" }}{% endif %}</span>
+{% if p.observation %}              <em>Observation</em>{% endif %}
+            </a>
+{% empty %}
+            <a class="ajout" href="{% url 'nouveau_passage' %}?date={{ jour|date:'Y-m-d' }}&amp;equipe={{ case.equipe|urlencode }}&amp;zone={{ zone.nom|urlencode:'' }}" aria-label="Ajouter : {{ zone.nom }}, {{ case.equipe }}"><span aria-hidden="true">–</span></a>
+{% endfor %}
+          </td>
+{% endfor %}
+        </tr>
+{% endfor %}
+      </tbody>
+{% endfor %}
+    </table>
+  </div>
+
+  <aside>
+    <section>
+      <h2>Observations</h2>
+{% for p in observations %}
+      <a class="observation" href="{% url 'passage' p.pk %}"><strong>{{ p.zone }}</strong> <span>{{ p.equipe }}, {{ p.agent_affecte }}</span><br>{{ p.observation }}</a>
+{% empty %}
+      <p class="vide">Aucun problème signalé.</p>
+{% endfor %}
+    </section>
+    <section>
+      <h2>Responsables</h2>
+      <form class="responsables" method="post" action="{% url 'responsables' jour|date:'Y-m-d' %}">
+        {% csrf_token %}
+        <label for="r-matin">Matin</label><input id="r-matin" name="agent_matin" maxlength="100" value="{{ journal.agent_matin }}">
+        <label for="r-am">Après-midi</label><input id="r-am" name="agent_apres_midi" maxlength="100" value="{{ journal.agent_apres_midi }}">
+        <label for="r-soir">Soir</label><input id="r-soir" name="agent_soir" maxlength="100" value="{{ journal.agent_soir }}">
+        <label for="r-sup">Superviseur / chef d’équipe</label><input id="r-sup" name="superviseur" maxlength="100" value="{{ journal.superviseur }}">
+        <button type="submit" class="secondaire no-print">Enregistrer</button>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

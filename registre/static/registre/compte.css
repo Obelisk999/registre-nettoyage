@@ -1,8 +1,0 @@
-/* Ajouts de la version Django : compte, connexion, messages */
-.compte { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:flex-end; margin-bottom:12px; }
-.compte a { color:var(--bleu); }
-.message { padding:10px 14px; border-radius:6px; border:1px solid var(--bleu); background:var(--bleu-clair); }
-.message.error { border-color:var(--rouge); color:var(--rouge); background:#fdf1f0; }
-.connexion { max-width:360px; margin:24px auto; display:grid; gap:14px; }
-.connexion label { display:grid; gap:4px; font-weight:bold; }
-.connexion input { font:inherit; padding:10px; border:1px solid var(--bordure); border-radius:6px; width:100%; }

@@ -1,15 +1,23 @@
 {% extends "registre/base.html" %}
-{% block titre %}Connexion – Journal de suivi de nettoyage{% endblock %}
+{% load static %}
+{% block titre %}Connexion – Registre de nettoyage{% endblock %}
+{% block classe %}page-connexion{% endblock %}
 {% block contenu %}
+  <section class="accueil-hopital">
+    <h1>Registre de nettoyage</h1>
+    <p>Hôpital Al Shifa<br>Service d’entretien</p>
+  </section>
   <form class="connexion" method="post">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
-    <h1>Journal de suivi de nettoyage</h1>
+    <img src="{% static 'registre/logo_adp.png' %}" alt="Entreprise ADP Djibouti" width="320" height="75">
 {% if form.errors %}
-    <p class="message error" role="alert">Nom d'utilisateur ou mot de passe incorrect.</p>
+    <p class="message error" role="alert">Nom d’utilisateur ou mot de passe incorrect.</p>
 {% endif %}
-    <label>Nom d'utilisateur <input type="text" name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
-    <label>Mot de passe <input type="password" name="password" autocomplete="current-password" required></label>
+    <label for="username">Nom d’utilisateur</label>
+    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+    <label for="password">Mot de passe</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
     <button type="submit">Se connecter</button>
   </form>
 {% endblock %}

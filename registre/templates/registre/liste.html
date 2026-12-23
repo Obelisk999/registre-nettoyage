@@ -1,78 +1,59 @@
 {% extends "registre/base.html" %}
+{% block titre %}Journaux enregistrés{% endblock %}
+{% block classe %}bureau{% endblock %}
 {% block contenu %}
-  <h1>Journal de suivi de nettoyage – Journaux enregistrés</h1>
-
-  <p>
-    <a class="btn" href="{% url 'nouveau' %}">+ Nouveau journal</a>
-{% if user.is_superuser and not journaux %}
-    <a class="btn secondaire" href="{% url 'importer' %}">Importer l'ancien registre</a>
-{% endif %}
-  </p>
-
-  <div class="tableau">
-    <table class="liste">
-      <thead>
-        <tr>
-          <th>N°</th>
-          <th>Date</th>
-          <th>Agent Matin</th>
-          <th>Agent Après-midi</th>
-          <th>Agent Soir</th>
-          <th>Superviseur / Chef d’équipe</th>
-          <th>Zones</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-{% for j in journaux %}
-        <tr>
-          <td>{{ j.pk }}</td>
-          <td>{{ j.date_journal|date:"d/m/Y" }}</td>
-          <td>{{ j.agent_matin }}</td>
-          <td>{{ j.agent_apres_midi }}</td>
-          <td>{{ j.agent_soir }}</td>
-          <td>{{ j.superviseur }}</td>
-          <td>{{ j.nb_zones }}</td>
-          <td>
-            <div class="cell-actions">
-              <a class="btn secondaire btn-ligne" href="{% url 'modifier' j.pk %}">Modifier</a>
-              <button type="button" class="danger btn-ligne" data-numero="{{ j.pk }}" data-supprimer="{% url 'supprimer' j.pk %}">Supprimer</button>
-            </div>
-          </td>
-        </tr>
+<div class="tete-jour">
+  <h1>Journaux enregistrés</h1>
+  <form class="outils recherche" role="search">
+    <input type="search" name="q" aria-label="Rechercher" placeholder="Agent, zone, tâche, observation" value="{{ recherche }}">
+    <button type="submit">Rechercher</button>
+{% if recherche %}    <a class="btn secondaire" href="{% url 'liste' %}">Tout afficher</a>{% endif %}
+  </form>
+</div>
+{% if recherche %}
+<div class="defile">
+  <table class="lignes">
+    <thead><tr><th>Date</th><th>Équipe</th><th>Zone</th><th>Agent</th><th>Horaires</th><th>Tâches</th><th>Observation</th></tr></thead>
+    <tbody>
+{% for p in resultats %}
+      <tr>
+        <td><a href="{% url 'passage' p.pk %}">{{ p.journal.date_journal|date:"d/m/Y"|default:"Sans date" }}</a></td>
+        <td>{{ p.equipe }}</td><td>{{ p.zone }}</td><td>{{ p.agent_affecte }}</td>
+        <td>{{ p.heure_debut|time:"H:i" }} – {{ p.heure_fin|time:"H:i" }}</td><td>{{ p.taches }}</td><td>{{ p.observation }}</td>
+      </tr>
 {% empty %}
-        <tr><td colspan="8" class="vide">Aucun journal enregistré pour le moment.</td></tr>
+      <tr><td colspan="7" class="vide">Aucun résultat pour « {{ recherche }} ».</td></tr>
 {% endfor %}
-      </tbody>
-    </table>
-  </div>
-{% endblock %}
-
-{% block script %}
-<script>
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-supprimer]');
-    if (!btn) { return; }
-
-    if (!confirm('Supprimer définitivement le journal n° ' + btn.dataset.numero + ' et toutes ses zones ?')) {
-      return;
-    }
-
-    fetch(btn.dataset.supprimer, {
-      method: 'POST',
-      headers: { 'X-CSRFToken': '{{ csrf_token }}' }
-    })
-    .then(function (r) { return r.json(); })
-    .then(function (rep) {
-      if (rep.ok) {
-        window.location.reload();
-      } else {
-        alert('Erreur : ' + rep.message);
-      }
-    })
-    .catch(function () {
-      alert('Suppression impossible. Vérifie ta connexion internet, puis recharge la page.');
-    });
-  });
-</script>
+    </tbody>
+  </table>
+</div>
+{% if resultats|length == 200 %}<p>Seuls les 200 résultats les plus récents sont affichés.</p>{% endif %}
+{% else %}
+<div class="defile">
+  <table class="lignes">
+    <thead><tr><th>Date</th>{% for e in equipes %}<th>{{ e }}</th>{% endfor %}<th>Total</th><th>Superviseur</th><th><span class="cache">Actions</span></th></tr></thead>
+    <tbody>
+{% for j in page %}
+      <tr>
+        <td>{% if j.date_journal %}<a href="{% url 'jour' j.date_journal|date:'Y-m-d' %}">{{ j.date_journal|date:"l j F Y"|capfirst }}</a>{% else %}<a href="{% url 'admin:registre_journal_change' j.pk %}">Sans date (n° {{ j.pk }})</a>{% endif %}</td>
+{% for nombre in j.par_equipe %}        <td>{{ nombre }}</td>{% endfor %}
+        <td><strong>{{ j.nb_zones }}</strong></td>
+        <td>{{ j.superviseur }}</td>
+        <td><button type="button" class="danger petit" data-supprimer="{% url 'supprimer' j.pk %}" data-question="Supprimer définitivement le journal {% if j.date_journal %}du {{ j.date_journal|date:'j F Y' }}{% else %}n° {{ j.pk }}{% endif %} et ses {{ j.nb_zones }} enregistrements ?">Supprimer</button></td>
+      </tr>
+{% empty %}
+      <tr><td colspan="7" class="vide">Aucun journal pour le moment. Il se crée tout seul au premier enregistrement sur une tablette.{% if user.is_superuser %}<br><a href="{% url 'importer' %}">Importer l’ancien registre</a>{% endif %}</td></tr>
+{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}
+<nav class="outils" aria-label="Pages">
+{% if page.has_previous %}  <a class="btn secondaire" href="?page={{ page.previous_page_number }}">← Plus récents</a>{% endif %}
+  <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}  <a class="btn secondaire" href="?page={{ page.next_page_number }}">Plus anciens →</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% include "registre/confirmation.html" %}
 {% endblock %}

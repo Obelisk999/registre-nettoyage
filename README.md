@@ -34,11 +34,19 @@ Cette adresse contient le mot de passe de la base : ne la partage pas et ne la m
 
 2. Sur le site, connecté en administrateur, clique sur **Importer l'ancien registre** et choisis ce fichier.
 
-Fais l'import **avant** de créer un journal en ligne : il est refusé si le registre n'est pas vide.
+Fais l'import **avant** toute saisie en ligne : il est refusé si le registre n'est pas vide.
 
 ### 5. Créer les comptes des agents
 *Administration > Utilisateurs > Ajouter*. Laisse « Statut équipe » et « Statut super-utilisateur » décochés.
-Tout utilisateur connecté peut ajouter, modifier et supprimer des journaux.
+
+- **Agents et tablettes** (« Statut équipe » décoché) : ils voient seulement les zones, et peuvent saisir ou corriger la journée en cours et la précédente.
+- **Administratrice** (« Statut équipe » coché) : suivi du jour, tous les journaux, corrections, suppressions, page « Données » et exports.
+
+La journée va de 6 h à 6 h : à 2 h du matin, l'équipe du soir travaille encore sur la journée d'hier.
+
+### 6. Sauvegarder
+Page **Données** du site : télécharge la sauvegarde `.json` chaque semaine. Elle se restaure avec *Importer*, dans un registre vide.
+Ces fichiers contiennent des noms : ne les mets pas sur GitHub.
 
 ## Modifier les zones, les tâches ou les horaires
 Modifie `registre/parametres.py`, puis envoie le changement avec GitHub Desktop : Render redéploie tout seul.

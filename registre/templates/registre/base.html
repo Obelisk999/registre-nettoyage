@@ -3,28 +3,39 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block titre %}Journaux de suivi de nettoyage{% endblock %}</title>
+<meta name="theme-color" content="#8c1013">
+<title>{% block titre %}Registre de nettoyage{% endblock %}</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="{% static 'registre/style.css' %}">
-<link rel="stylesheet" href="{% static 'registre/compte.css' %}">
 </head>
-<body>
-<div class="page">
+<body class="{% block classe %}{% endblock %}">
 {% if user.is_authenticated %}
-  <form class="compte no-print" method="post" action="{% url 'deconnexion' %}">
-    {% csrf_token %}
-    <span>Connecté : <strong>{{ user.get_username }}</strong></span>
-    {% if user.is_staff %}<a href="{% url 'admin:index' %}">Administration</a>{% endif %}
-    <button type="submit" class="secondaire btn-ligne">Se déconnecter</button>
-  </form>
+<header class="barre no-print">
+  <a class="marque" href="{% url 'accueil' %}"><img src="{% static 'registre/logo_adp.png' %}" alt="ADP Djibouti, accueil" width="320" height="75"></a>
+{% if user.is_staff %}
+{% with page=request.resolver_match.url_name %}
+  <nav aria-label="Menu">
+    <a href="{% url 'accueil' %}"{% if page == 'accueil' or page == 'jour' %} aria-current="page"{% endif %}>Suivi du jour</a>
+    <a href="{% url 'liste' %}"{% if page == 'liste' %} aria-current="page"{% endif %}>Journaux</a>
+    <a href="{% url 'donnees' %}"{% if page == 'donnees' %} aria-current="page"{% endif %}>Données</a>
+{% if user.is_superuser %}    <a href="{% url 'admin:auth_user_changelist' %}">Utilisateurs</a>{% endif %}
+    <a href="{% url 'saisie' %}"{% if page == 'saisie' %} aria-current="page"{% endif %}>Vue tablette</a>
+  </nav>
+{% endwith %}
 {% endif %}
-  <div class="logo-entete">
-    <img src="{% static 'registre/logo_adp.png' %}" alt="Entreprise ADP Djibouti" class="logo-adp">
-  </div>
+  <form class="compte" method="post" action="{% url 'deconnexion' %}">
+    {% csrf_token %}
+    <span>{{ user.get_full_name|default:user.get_username }}</span>
+    <button type="submit" class="discret">Se déconnecter</button>
+  </form>
+</header>
+{% endif %}
+<main>
 {% for message in messages %}
   <p class="message {{ message.tags }}" role="status">{{ message }}</p>
 {% endfor %}
 {% block contenu %}{% endblock %}
-</div>
-{% block script %}{% endblock %}
+</main>
+<script src="{% static 'registre/app.js' %}"></script>
 </body>
 </html>
