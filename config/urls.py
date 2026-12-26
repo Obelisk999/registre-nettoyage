@@ -2,7 +2,8 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from registre import views
+from registre import tablettes, views
+from registre.acces import FormulaireConnexion
 
 urlpatterns = [
     path("", views.accueil, name="accueil"),
@@ -22,7 +23,13 @@ urlpatterns = [
     path("donnees/sauvegarde.json", views.sauvegarde, name="sauvegarde"),
     path("donnees/export.csv", views.export_excel, name="export_excel"),
     path("importer/", views.importer, name="importer"),
-    path("connexion/", auth_views.LoginView.as_view(), name="connexion"),
+    # Accès
+    path("tablettes/", tablettes.tablettes, name="tablettes"),
+    path("tablettes/<int:id>/qr/", tablettes.qr_tablette, name="qr_tablette"),
+    path("tablettes/<int:id>/relier/", tablettes.relier_tablette, name="relier_tablette"),
+    path("tablettes/<int:id>/retirer/", tablettes.retirer_tablette, name="retirer_tablette"),
+    path("activer/<int:id>/<str:jeton>/", tablettes.activer_tablette, name="activer_tablette"),
+    path("connexion/", auth_views.LoginView.as_view(authentication_form=FormulaireConnexion), name="connexion"),
     path("deconnexion/", auth_views.LogoutView.as_view(), name="deconnexion"),
     path("admin/", admin.site.urls),
 ]

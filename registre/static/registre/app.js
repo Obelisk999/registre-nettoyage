@@ -69,7 +69,7 @@
         if (err.message.indexOf('message:') === 0) {
           montrer(err.message.slice(8));
         } else if (err.message === 'session') {
-          montrer('Pas enregistré : la connexion au site a expiré. Notez votre saisie, puis reconnectez-vous.');
+          montrer('Pas enregistré : cet appareil n’est plus connecté. Notez votre saisie, puis prévenez la responsable.');
         } else {
           montrer('Pas enregistré : vérifiez le Wi-Fi, puis touchez à nouveau « Enregistrer ». Votre saisie est toujours là.');
         }
@@ -93,6 +93,8 @@
     if (b && dialogue) {
       dialogue.querySelector('form').action = b.dataset.supprimer;
       document.getElementById('question').textContent = b.dataset.question;
+      var valider = dialogue.querySelector('[type=submit]');
+      valider.textContent = b.dataset.action || 'Supprimer';
       dialogue.showModal();
     }
     if (e.target.closest('[data-fermer]')) { dialogue.close(); }

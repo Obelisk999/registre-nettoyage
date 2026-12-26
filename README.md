@@ -36,10 +36,13 @@ Cette adresse contient le mot de passe de la base : ne la partage pas et ne la m
 
 Fais l'import **avant** toute saisie en ligne : il est refusé si le registre n'est pas vide.
 
-### 5. Créer les comptes des agents
-*Administration > Utilisateurs > Ajouter*. Laisse « Statut équipe » et « Statut super-utilisateur » décochés.
+### 5. Autoriser les tablettes
+Les agents n'ont ni compte ni mot de passe. Page **Tablettes** du site, connecté en administrateur : donne un nom à la tablette, puis scanne le QR code avec elle. Le code marche une seule fois, pendant 15 minutes.
 
-- **Agents et tablettes** (« Statut équipe » décoché) : ils voient seulement les zones, et peuvent saisir ou corriger la journée en cours et la précédente.
+Tablette perdue ou volée : *Retirer*, elle est bloquée tout de suite. Tablette remplacée, ou cookies effacés : *Nouveau QR code*.
+Le mot de passe n'ouvre que les comptes avec « Statut équipe » ; après 10 essais ratés, le compte est bloqué 15 minutes.
+
+- **Agents et tablettes** : ils voient seulement les zones, et peuvent saisir ou corriger la journée en cours et la précédente.
 - **Administratrice** (« Statut équipe » coché) : suivi du jour, tous les journaux, corrections, suppressions, page « Données » et exports.
 
 La journée va de 6 h à 6 h : à 2 h du matin, l'équipe du soir travaille encore sur la journée d'hier.

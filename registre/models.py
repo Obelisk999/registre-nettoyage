@@ -51,3 +51,9 @@ class ZoneNettoyage(models.Model):
     @property
     def liste_taches(self):
         return self.taches.split(SEPARATEUR_TACHES) if self.taches else []
+
+
+class EssaiConnexion(models.Model):
+    """Mots de passe ratés, gardés 15 minutes pour bloquer ceux qui cherchent à deviner."""
+    nom = models.CharField(max_length=150, db_index=True)
+    quand = models.DateTimeField(auto_now_add=True)
