@@ -9,10 +9,6 @@ services:
     envVars:
       - key: SECRET_KEY
         generateValue: true
-      # Valeurs demandées par Render au premier déploiement
+      # Adresse de la base Neon
       - key: DATABASE_URL
-        sync: false
-      - key: ADMIN_USERNAME
-        sync: false
-      - key: ADMIN_PASSWORD
         sync: false
