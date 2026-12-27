@@ -2,7 +2,6 @@ import csv
 import datetime
 import json
 import logging
-import os
 from functools import wraps
 
 from django.contrib import messages
@@ -15,7 +14,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from . import parametres, services
@@ -69,56 +67,48 @@ def accueil(request):
     return saisie(request)
 
 
-# ---------- Tablettes ----------
+# ---------- Le formulaire ----------
 
-@login_required
-def saisie(request):
-    equipe = request.GET.get("equipe")
-    en_cours = services.equipe_en_cours()
-    if equipe not in parametres.HORAIRES:
-        equipe = en_cours
-    jour = services.journee_de_service()
-    grille = services.grille(jour)
-    rang = list(parametres.HORAIRES).index(equipe)
-    for etage in grille["etages"]:
-        for zone in etage["zones"]:
-            zone["passages"] = zone["cases"][rang]["passages"]
-    return render(request, "registre/saisie.html", {
-        **grille, "jour": jour, "equipe": grille["equipes"][rang], "en_cours": en_cours})
-
-
-@login_required
-def passage(request, id=None):
-    existant = get_object_or_404(ZoneNettoyage.objects.select_related("journal"), pk=id) if id else None
-    if existant:
-        jour, equipe, zone = existant.journal.date_journal, existant.equipe, existant.zone
-    else:
-        jour = _date_ou_404(request.GET.get("date"))
-        equipe, zone = request.GET.get("equipe"), request.GET.get("zone", "")[:100]
-        if equipe not in parametres.HORAIRES:
-            raise Http404
-    _verifier_jour(request.user, jour)
-
-    if existant:
-        debut, fin = existant.heure_debut, existant.heure_fin
-    elif jour == services.journee_de_service() and equipe == services.equipe_en_cours():
-        debut, fin = None, timezone.localtime().time()
-    else:
-        debut = fin = None
-    cochees = existant.liste_taches if existant else []
-    return render(request, "registre/passage.html", {
-        "passage": existant, "jour": jour, "equipe": equipe, "zone": zone,
-        "debut": debut, "fin": fin,
-        "noms": services.noms_agents(),
+def _formulaire(request, jour, passage=None, zone="", complet=False):
+    """Une seule page pour ajouter et corriger. « complet » ajoute les heures, pour le bureau."""
+    cochees = passage.liste_taches if passage else []
+    noms = services.noms_agents()
+    zone = passage.zone if passage else zone
+    nom = passage.agent_affecte if passage else ""
+    return render(request, "registre/formulaire.html", {
+        "passage": passage, "jour": jour, "complet": complet, "zone": zone, "nom": nom,
+        "equipe": passage.equipe if passage else services.equipe_en_cours(),
+        "equipes": list(parametres.HORAIRES), "etages": parametres.ETAGES.items(),
+        "autre_zone": zone if zone not in parametres.ZONES else "",
+        "noms": noms if not nom or nom in noms else [nom, *noms],
         "taches": [(t, t in cochees) for t in dict.fromkeys(parametres.TACHES + cochees)],
-        "retour": _retour(request.user, jour, equipe),
+        "retour": _retour(request.user, jour) if complet or passage else "",
+        "faits": [] if complet or passage else services.passages_du_jour(jour).order_by("-pk")[:30],
     })
 
 
-def _retour(user, jour, equipe):
+@login_required
+def saisie(request):
+    return _formulaire(request, services.journee_de_service())
+
+
+@reserve_admin
+def nouveau_passage(request):
+    """Le bureau ajoute une ligne oubliée à une date précise."""
+    return _formulaire(request, _date_ou_404(request.GET.get("date")), complet=True)
+
+
+@login_required
+def passage(request, id):
+    existant = get_object_or_404(ZoneNettoyage.objects.select_related("journal"), pk=id)
+    _verifier_jour(request.user, existant.journal.date_journal)
+    return _formulaire(request, existant.journal.date_journal, existant, complet=request.user.is_staff)
+
+
+def _retour(user, jour):
     if user.is_staff:
         return reverse("jour", args=[jour]) if jour else reverse("liste")
-    return f"{reverse('saisie')}?{urlencode({'equipe': equipe})}"
+    return reverse("saisie")
 
 
 @login_required
@@ -136,12 +126,20 @@ def enregistrer(request):
         if existant is None:
             return _erreur("Cet enregistrement n'existe plus.", 404)
         jour = existant.journal.date_journal
-    else:
+    elif "date" in donnees:
         jour = _date(services.texte(donnees.get("date")))
         if jour is None:
             return _erreur("Date invalide", 400)
+    else:  # formulaire des agents : la date et l'heure sont celles du serveur
+        try:
+            jour = services.jour_de_equipe(services.texte(donnees.get("equipe")))
+        except KeyError:
+            return _erreur("Choisissez l'équipe.", 400)
+        except ValidationError as erreur:
+            return _erreur(" ".join(erreur.messages), 400)
     try:
-        _verifier_jour(request.user, jour)
+        if existant or "date" in donnees:
+            _verifier_jour(request.user, jour)
     except PermissionDenied:
         return _erreur("Cette journée est terminée. Demandez à la responsable de la corriger.", 403)
     try:
@@ -152,8 +150,10 @@ def enregistrer(request):
         # Le détail reste dans les logs du serveur, pas dans le navigateur.
         logger.exception("Échec de l'enregistrement d'une zone")
         return _erreur("Le serveur n'a pas pu enregistrer. Réessayez.", 500)
-    messages.success(request, f"{resultat.zone} : enregistré.")
-    return JsonResponse({"ok": True, "id": resultat.pk, "retour": _retour(request.user, jour, resultat.equipe)})
+    messages.success(request, f"Enregistré : {resultat.zone}")
+    simple = not existant and "date" not in donnees
+    return JsonResponse({"ok": True, "id": resultat.pk,
+                         "retour": reverse("saisie") if simple else _retour(request.user, jour)})
 
 
 # ---------- Bureau de l'administratrice ----------
@@ -161,7 +161,7 @@ def enregistrer(request):
 def _page_jour(request, jour):
     actuel = services.journee_de_service()
     return render(request, "registre/jour.html", {
-        **services.grille(jour), "jour": jour, "aujourdhui": actuel,
+        **services.avancement(jour), "jour": jour, "aujourdhui": actuel,
         "veille": jour - datetime.timedelta(days=1) if jour > datetime.date.min else None,
         "lendemain": jour + datetime.timedelta(days=1) if jour < actuel else None,
         "journal": Journal.objects.filter(date_journal=jour).order_by("pk").first(),
@@ -198,12 +198,8 @@ def liste(request):
             | Q(taches__icontains=recherche) | Q(observation__icontains=recherche)
         ).order_by("-journal__date_journal", "-pk")[:200]
     else:
-        comptes = {f"nb_{i}": Count("zones", filter=Q(zones__equipe=e)) for i, e in enumerate(parametres.HORAIRES)}
-        journaux = Journal.objects.annotate(nb_zones=Count("zones"), **comptes).order_by(*Journal._meta.ordering)
-        page = Paginator(journaux, 31).get_page(request.GET.get("page"))
-        for journal in page:
-            journal.par_equipe = [getattr(journal, nom) for nom in comptes]
-        contexte |= {"page": page, "equipes": list(parametres.HORAIRES)}
+        journaux = Journal.objects.annotate(nb_zones=Count("zones")).order_by(*Journal._meta.ordering)
+        contexte["page"] = Paginator(journaux, 31).get_page(request.GET.get("page"))
     return render(request, "registre/liste.html", contexte)
 
 
@@ -220,21 +216,20 @@ def supprimer(request, id):
 @require_POST
 def supprimer_passage(request, id):
     existant = get_object_or_404(ZoneNettoyage.objects.select_related("journal"), pk=id)
-    retour = _retour(request.user, existant.journal.date_journal, existant.equipe)
+    retour = _retour(request.user, existant.journal.date_journal)
     existant.delete()
     messages.success(request, f"{existant.zone} : enregistrement supprimé.")
     return redirect(retour)
 
 
 @reserve_admin
+def reglages(request):
+    return render(request, "registre/reglages.html")
+
+
+@reserve_admin
 def donnees(request):
-    return render(request, "registre/donnees.html", {
-        "stockage": services.stockage(),
-        "en_ligne": bool(os.environ.get("RENDER")),
-        "service": os.environ.get("RENDER_SERVICE_NAME", ""),
-        "depot": os.environ.get("RENDER_GIT_REPO_SLUG", ""),
-        "version": os.environ.get("RENDER_GIT_COMMIT", "")[:7],
-    })
+    return render(request, "registre/donnees.html", {"stockage": services.stockage()})
 
 
 def _fichier(contenu, type_mime, extension):

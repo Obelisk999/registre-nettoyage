@@ -10,6 +10,8 @@ from django.utils.dateparse import parse_date, parse_datetime, parse_time
 from . import parametres
 from .models import SEPARATEUR_TACHES, Journal, ZoneNettoyage
 
+AVANCE = datetime.timedelta(minutes=30)  # saisie juste avant le début de l'équipe
+RETARD = datetime.timedelta(hours=4)  # saisie après la fin de l'équipe
 CHAMPS_JOURNAL = ("agent_matin", "agent_apres_midi", "agent_soir", "superviseur")
 
 
@@ -107,6 +109,29 @@ def equipe_en_cours(moment=None):
     return next(iter(parametres.HORAIRES))
 
 
+def jour_de_equipe(equipe, moment=None):
+    """La journée du registre pour cette équipe, même si la saisie est faite un peu avant ou après son service."""
+    moment = timezone.localtime(moment)
+    jour = journee_de_service(moment)
+    un_jour = datetime.timedelta(days=1)
+    debut, fin = map(parse_time, parametres.HORAIRES[equipe])
+    premiere = parse_time(next(iter(parametres.HORAIRES.values()))[0])
+
+    def quand(date, heure):  # une heure d'avant la 1re équipe tombe le lendemain matin
+        return timezone.make_aware(datetime.datetime.combine(date + un_jour * (heure < premiere), heure))
+
+    if quand(jour + un_jour, debut) - moment <= AVANCE:
+        return jour + un_jour
+    if quand(jour, debut) - moment <= AVANCE:
+        return jour
+    fin_hier = quand(jour - un_jour, fin)
+    if fin_hier <= quand(jour - un_jour, debut):
+        fin_hier += un_jour
+    if moment - fin_hier <= RETARD:  # l'équipe du soir qui remplit après 6 h
+        return jour - un_jour
+    raise ValidationError(f"L'équipe « {equipe} » n'a pas encore commencé. Vérifiez l'équipe.")
+
+
 def journal_du_jour(jour):
     """Le journal de cette date, créé au besoin. À appeler dans une transaction."""
     if connection.vendor == "postgresql":
@@ -118,19 +143,25 @@ def journal_du_jour(jour):
 
 @transaction.atomic
 def enregistrer_passage(donnees, jour, passage=None):
-    """Ajoute ou modifie UNE zone nettoyée, sans toucher à celles des autres tablettes."""
+    """Ajoute ou modifie UNE zone nettoyée, sans toucher à celles des autres tablettes.
+
+    Le formulaire court n'envoie pas tout : ce qui manque garde sa valeur, ou reste vide.
+    """
+    champs = ("zone", "equipe", "agent_affecte", "taches", "heure_debut", "heure_fin", "observation")
+    if passage:
+        avant = {champ: getattr(passage, champ) for champ in champs} | {"taches": passage.liste_taches}
+        donnees = avant | {champ: donnees[champ] for champ in champs if champ in donnees}
     taches = donnees.get("taches", [])
     if not isinstance(taches, list) or not all(isinstance(t, str) for t in taches):
         raise ValidationError("Données invalides")
     nouveau = _zone({**donnees, "taches": SEPARATEUR_TACHES.join(filter(None, map(texte, taches)))})
     if not nouveau.zone:
-        raise ValidationError("Indiquez la zone.")
+        raise ValidationError("Choisissez l'endroit.")
     if not nouveau.agent_affecte:
-        raise ValidationError("Indiquez le nom de l'agent.")
+        raise ValidationError("Choisissez votre nom.")
     if not nouveau.taches and not nouveau.observation:
-        raise ValidationError("Choisissez au moins une tâche, ou écrivez une observation.")
+        raise ValidationError("Cochez le travail fait.")
 
-    champs = ("zone", "equipe", "agent_affecte", "taches", "heure_debut", "heure_fin", "observation")
     valeurs = {champ: getattr(nouveau, champ) for champ in champs}
     if passage:
         for champ, valeur in valeurs.items():
@@ -139,7 +170,14 @@ def enregistrer_passage(donnees, jour, passage=None):
         return passage
     journal = journal_du_jour(jour)
     # Même envoi reçu deux fois (réseau coupé puis nouvel essai) : on ne garde qu'une ligne.
-    return journal.zones.filter(**valeurs).first() or journal.zones.create(**valeurs)
+    if "heure_fin" in donnees:
+        return journal.zones.filter(**valeurs).first() or journal.zones.create(**valeurs)
+    # Formulaire court : l'heure est celle de l'envoi, le nouvel essai arrive donc un peu plus tard.
+    maintenant = timezone.localtime().replace(second=0, microsecond=0)
+    recentes = {(maintenant - datetime.timedelta(minutes=m)).time() for m in range(10)}
+    valeurs.pop("heure_fin")
+    return (journal.zones.filter(**valeurs, heure_fin__in=recentes).first()
+            or journal.zones.create(**valeurs, heure_fin=maintenant.time()))
 
 
 @transaction.atomic
@@ -155,40 +193,23 @@ def passages_du_jour(jour):
     return ZoneNettoyage.objects.filter(journal__date_journal=jour).order_by("pk")
 
 
-def grille(jour):
-    """Les zones par étage, avec les passages de chaque équipe, et l'avancement des équipes."""
+def avancement(jour):
+    """Les lignes de la journée et, pour chaque équipe, les zones qui restent à faire."""
     passages = list(passages_du_jour(jour))
-    par_case = {}
-    for p in passages:
-        par_case.setdefault((p.zone, p.equipe), []).append(p)
-
-    etages = dict(parametres.ETAGES)
-    autres = [z for z in dict.fromkeys(p.zone for p in passages) if z not in parametres.ZONES]
-    if autres:
-        etages["Autres zones"] = autres
-    equipes = []
-    for nom, (debut, fin) in parametres.HORAIRES.items():
-        faites = sum((zone, nom) in par_case for zone in parametres.ZONES)
-        total = len(parametres.ZONES)
-        equipes.append({"nom": nom, "debut": debut, "fin": fin, "faites": faites, "total": total,
-                        "restantes": total - faites, "pourcent": round(100 * faites / total) if total else 0})
+    faites = {(p.zone, p.equipe) for p in passages}
     return {
-        "equipes": equipes,
-        "etages": [
-            {"nom": etage, "zones": [
-                {"nom": zone, "cases": [{"equipe": e, "passages": par_case.get((zone, e), [])}
-                                        for e in parametres.HORAIRES]}
-                for zone in zones]}
-            for etage, zones in etages.items()
-        ],
-        "observations": [p for p in passages if p.observation],
+        "passages": passages,
+        "equipes": [{"nom": equipe, "total": len(parametres.ZONES),
+                     "faites": sum((zone, equipe) in faites for zone in parametres.ZONES),
+                     "restantes": [zone for zone in parametres.ZONES if (zone, equipe) not in faites]}
+                    for equipe in parametres.HORAIRES],
     }
 
 
-def noms_agents(limite=12):
-    """Derniers noms saisis, proposés en un seul appui sur la tablette."""
+def noms_agents(limite=60):
+    """Derniers noms saisis, rangés de A à Z pour la liste « Votre nom »."""
     recents = ZoneNettoyage.objects.exclude(agent_affecte="").order_by("-pk").values_list("agent_affecte", flat=True)
-    return list(dict.fromkeys(recents[:300]))[:limite]
+    return sorted(list(dict.fromkeys(recents[:1000]))[:limite], key=str.casefold)
 
 
 def exporter():

@@ -9,7 +9,7 @@ urlpatterns = [
     path("", views.accueil, name="accueil"),
     # Tablettes
     path("saisie/", views.saisie, name="saisie"),
-    path("saisie/passage/", views.passage, name="nouveau_passage"),
+    path("saisie/passage/", views.nouveau_passage, name="nouveau_passage"),
     path("saisie/passage/<int:id>/", views.passage, name="passage"),
     path("saisie/enregistrer/", views.enregistrer, name="enregistrer"),
     # Bureau de l'administratrice
@@ -19,6 +19,7 @@ urlpatterns = [
     path("journaux/", views.liste, name="liste"),
     path("journaux/<int:id>/supprimer/", views.supprimer, name="supprimer"),
     path("passages/<int:id>/supprimer/", views.supprimer_passage, name="supprimer_passage"),
+    path("reglages/", views.reglages, name="reglages"),
     path("donnees/", views.donnees, name="donnees"),
     path("donnees/sauvegarde.json", views.sauvegarde, name="sauvegarde"),
     path("donnees/export.csv", views.export_excel, name="export_excel"),

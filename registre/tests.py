@@ -9,6 +9,7 @@ from django.core.management import CommandError, call_command
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from . import parametres, services
 from .models import Journal, ZoneNettoyage
@@ -25,6 +26,9 @@ def ligne(**champs):
 
 def moment(jour, heure, minute=0):
     return timezone.make_aware(datetime.datetime(2026, 12, jour, heure, minute))
+
+
+JOURNEE = services.journee_de_service  # la vraie fonction, avant remplacement dans les tests
 
 
 class RegistreTests(TestCase):
@@ -55,7 +59,8 @@ class RegistreTests(TestCase):
         identifiant = self.envoyer().json()["id"]
         anonyme = Client()
         for nom, args in [("accueil", []), ("saisie", []), ("nouveau_passage", []), ("passage", [identifiant]),
-                          ("jour", ["2026-12-21"]), ("liste", []), ("donnees", []), ("sauvegarde", []),
+                          ("jour", ["2026-12-21"]), ("liste", []), ("reglages", []), ("donnees", []),
+                          ("sauvegarde", []),
                           ("export_excel", []), ("importer", [])]:
             with self.subTest(nom):
                 self.assertRedirects(anonyme.get(reverse(nom, args=args)),
@@ -68,7 +73,8 @@ class RegistreTests(TestCase):
     def test_bureau_reserve_a_admin(self):
         identifiant = self.envoyer().json()["id"]
         journal = Journal.objects.get().pk
-        for nom, args in [("jour", ["2026-12-21"]), ("liste", []), ("donnees", []), ("sauvegarde", []),
+        for nom, args in [("nouveau_passage", []), ("jour", ["2026-12-21"]), ("liste", []), ("reglages", []), ("donnees", []),
+                          ("sauvegarde", []),
                           ("export_excel", []), ("importer", [])]:
             with self.subTest(nom):
                 self.assertEqual(self.client.get(reverse(nom, args=args)).status_code, 403)
@@ -79,7 +85,7 @@ class RegistreTests(TestCase):
         self.assertEqual(ZoneNettoyage.objects.count(), 1)
 
     def test_accueil_selon_le_compte(self):
-        self.assertTemplateUsed(self.client.get(reverse("accueil")), "registre/saisie.html")
+        self.assertTemplateUsed(self.client.get(reverse("accueil")), "registre/formulaire.html")
         self.client.force_login(self.admin)
         self.assertTemplateUsed(self.client.get(reverse("accueil")), "registre/jour.html")
 
@@ -93,7 +99,7 @@ class RegistreTests(TestCase):
         self.envoyer(zone="Pharmacie", agent_affecte="Omar")
         self.envoyer(zone="Urgence", agent_affecte="Hodan", equipe="Soir")
         self.assertEqual((Journal.objects.count(), ZoneNettoyage.objects.count()), (1, 3))
-        equipes = services.grille(JOUR)["equipes"]
+        equipes = services.avancement(JOUR)["equipes"]
         self.assertEqual([e["faites"] for e in equipes], [2, 0, 1])
 
     def test_double_envoi(self):
@@ -105,7 +111,7 @@ class RegistreTests(TestCase):
         identifiant = self.envoyer(taches=["Parfumer", "Tâche ancienne"]).json()["id"]
         page = self.client.get(reverse("passage", args=[identifiant]))
         self.assertContains(page, 'value="Tâche ancienne" checked')
-        self.assertContains(page, 'value="08:30"')
+        self.assertNotContains(page, "heure_fin")  # les heures sont pour le bureau
         self.envoyer(id=str(identifiant), agent_affecte="Omar", date="2020-01-01")
         zone = ZoneNettoyage.objects.get()
         self.assertEqual((zone.agent_affecte, zone.journal.date_journal), ("Omar", JOUR))
@@ -129,7 +135,8 @@ class RegistreTests(TestCase):
             with self.subTest(champs):
                 self.assertEqual(self.envoyer(**champs).status_code, 400)
         self.assertEqual(self.envoyer(id="999").status_code, 404)
-        self.assertEqual(self.client.get(reverse("nouveau_passage"), {"date": "x", "equipe": "Matin"}).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("nouveau_passage"), {"date": "x"}).status_code, 404)
         self.assertEqual(Journal.objects.count(), 0)
 
     def test_texte_echappe(self):
@@ -141,13 +148,71 @@ class RegistreTests(TestCase):
             self.assertContains(page, "&lt;script&gt;")
             self.assertNotContains(page, "<script>alert(1)")
 
-    def test_noms_speciaux_dans_les_liens(self):
-        """Les zones avec apostrophe ou accent s'ouvrent depuis la tablette."""
-        page = self.client.get(reverse("saisie"), {"equipe": "Après-midi"})
-        self.assertContains(page, "zone=Cuisine%20de%20l%27h%C3%B4pital")
-        fiche = self.client.get(reverse("nouveau_passage"),
-                                {"date": "2026-12-21", "equipe": "Après-midi", "zone": "Cuisine de l'hôpital"})
-        self.assertContains(fiche, "Cuisine de l&#x27;hôpital")
+    def court(self, quand, **champs):
+        """Le formulaire des agents : ni date ni heure, le serveur les ajoute."""
+        donnees = {"agent_affecte": "Awa", "equipe": "Matin", "zone": "Urgence", "taches": ["Parfumer"],
+                   "observation": ""} | champs
+        with mock.patch("django.utils.timezone.now", return_value=quand), \
+                mock.patch("registre.services.journee_de_service", JOURNEE):
+            return self.client.post(reverse("enregistrer"), json.dumps(donnees), content_type="application/json")
+
+    def test_formulaire_court(self):
+        page = self.client.get(reverse("saisie"))
+        for zone in parametres.ZONES:
+            self.assertContains(page, f"<option>{escape(zone)}</option>")
+        for champ in ("heure_debut", "heure_fin", 'name="date"', 'name="id"'):
+            self.assertNotContains(page, champ)
+        rep = self.court(moment(21, 9, 5))
+        self.assertEqual((rep.status_code, rep.json()["retour"]), (200, reverse("saisie")))
+        ligne_ = ZoneNettoyage.objects.get()
+        self.assertEqual((ligne_.journal.date_journal, str(ligne_.heure_fin), ligne_.heure_debut),
+                         (JOUR, "09:05:00", None))
+        page = self.client.get(reverse("saisie"))
+        self.assertContains(page, "<option>Awa</option>")
+        self.assertContains(page, reverse("passage", args=[ligne_.pk]))
+
+    def test_formulaire_court_envoye_deux_fois(self):
+        """Wi-Fi coupé : l'agent appuie encore quelques minutes plus tard, il n'y a qu'une ligne."""
+        premier = self.court(moment(21, 9, 5)).json()["id"]
+        self.assertEqual(self.court(moment(21, 9, 9)).json()["id"], premier)
+        self.court(moment(21, 11))  # vrai deuxième passage
+        self.assertEqual(ZoneNettoyage.objects.count(), 2)
+
+    def test_correction_courte_garde_les_heures(self):
+        identifiant = self.envoyer().json()["id"]
+        self.court(moment(21, 11), id=str(identifiant), agent_affecte="Omar")
+        ligne_ = ZoneNettoyage.objects.get()
+        self.assertEqual((ligne_.agent_affecte, str(ligne_.heure_debut), str(ligne_.heure_fin)),
+                         ("Omar", "08:00:00", "08:30:00"))
+
+    def test_date_selon_l_equipe(self):
+        for quand, equipe, jour in [
+            (moment(22, 7), "Soir", 21),       # l'équipe du soir remplit après 6 h
+            (moment(22, 2), "Soir", 21), (moment(22, 1), "Après-midi", 21),
+            (moment(22, 5, 45), "Matin", 22),  # arrivée un peu en avance
+            (moment(22, 13, 50), "Après-midi", 22), (moment(22, 16), "Matin", 22),
+        ]:
+            with self.subTest(quand):
+                self.assertEqual(services.jour_de_equipe(equipe, quand), datetime.date(2026, 12, jour))
+        for quand, equipe in [(moment(22, 15), "Soir"), (moment(22, 9), "Après-midi")]:
+            with self.subTest(quand):
+                rep = self.court(quand, equipe=equipe)
+                self.assertEqual(rep.status_code, 400)
+                self.assertIn("pas encore commencé", rep.json()["message"])
+        self.assertEqual(self.court(moment(22, 9), equipe="Nuit").status_code, 400)
+
+    def test_ajout_par_le_bureau(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("nouveau_passage"), {"date": "2026-12-05"})
+        self.assertContains(page, 'name="date" value="2026-12-05"')
+        self.assertContains(page, 'name="heure_debut"')
+        self.assertEqual(self.envoyer(date="2026-12-05").json()["retour"], reverse("jour", args=["2026-12-05"]))
+
+    def test_autre_endroit(self):
+        identifiant = self.envoyer(zone="Parking").json()["id"]
+        page = self.client.get(reverse("passage", args=[identifiant]))
+        self.assertContains(page, '<option value="+" selected>Autre endroit</option>')
+        self.assertContains(page, 'value="Parking"')
 
     def test_suppression(self):
         identifiant = self.envoyer().json()["id"]

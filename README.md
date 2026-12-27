@@ -1,50 +1,52 @@
 # Registre de nettoyage
 
-Application web pour suivre le nettoyage de l'Hôpital Al Shifa (Djibouti), assuré par l'entreprise ADP. Les agents touchent la zone terminée sur une tablette ; l'administratrice voit l'avancement des trois équipes depuis son bureau.
-
-![Le suivi du jour](docs/captures/jour.png)
+Application web pour suivre le nettoyage de l'Hôpital Al Shifa (Djibouti), assuré par l'entreprise ADP. Les agents remplissent **un seul formulaire court** sur une tablette ou un téléphone ; l'administratrice suit la journée depuis son bureau.
 
 *Les noms et les chiffres visibles sur les captures sont des exemples.*
 
-## Ce que fait l'application
+## Le formulaire des agents
 
-- Voir les zones par étage, faites ou à faire
-- Enregistrer une zone : agent, tâches, heures, observation
-- Choisir l'équipe en cours automatiquement (matin, après-midi, soir)
-- Suivre l'avancement des trois équipes et lire les observations
-- Rechercher, corriger, supprimer ou imprimer un journal
+| **Le formulaire** | **Rempli** | **Une question oubliée** |
+|---|---|---|
+| <img src="docs/captures/vide.png" alt="Le formulaire" width="240"> | <img src="docs/captures/rempli.png" alt="Rempli" width="240"> | <img src="docs/captures/oubli.png" alt="Une question oubliée" width="240"> |
+
+- Quatre questions : votre nom, où, le travail fait, l'équipe (déjà cochée selon l'heure)
+- La date et l'heure se remplissent toutes seules
+- Les noms et les endroits se choisissent dans une liste
+- Un problème à signaler s'écrit dans une seule case, facultative
+- Une question oubliée est montrée directement à l'écran
+- Si le Wi-Fi coupe, un message le dit ; un envoi parti deux fois ne compte qu'une fois
+
+## Le bureau
+
+![La journée vue du bureau](docs/captures/jour.png)
+
+- Voir la journée ligne par ligne, avec les zones faites par équipe et les problèmes signalés
+- Voir les zones pas encore faites et noter les responsables du jour
+- Ajouter une ligne oubliée, corriger, supprimer, rechercher ou imprimer
 - Exporter pour Excel et télécharger une sauvegarde
-- Garder une seule ligne si le réseau coupe et que l'envoi part deux fois
 
-## Captures
-
-| **Les zones sur tablette** | **L'enregistrement d'une zone** |
+| **Les anciens jours** | **Les tablettes autorisées** |
 |---|---|
-| ![Les zones sur tablette](docs/captures/saisie.png) | ![L'enregistrement d'une zone](docs/captures/fiche.png) |
-
-| **Les journaux enregistrés** | **Les tablettes autorisées** |
-|---|---|
-| ![Les journaux enregistrés](docs/captures/liste.png) | ![Les tablettes autorisées](docs/captures/tablettes.png) |
-
-Le même écran sur téléphone :
-
-<img src="docs/captures/telephone.png" alt="L'écran de saisie sur téléphone" width="260">
+| <img src="docs/captures/liste.png" alt="Les anciens jours" width="420"> | <img src="docs/captures/tablettes.png" alt="Les tablettes autorisées" width="420"> |
 
 ## Règles
 
 - 21 zones sur 3 étages, 3 équipes et 11 tâches sont proposées par défaut.
 - La journée va de 6 h à 6 h : à 2 h du matin, l'équipe du soir travaille encore sur la journée de la veille.
-- Une zone absente de la liste peut être ajoutée à la main.
+- Une équipe peut remplir jusqu'à 30 minutes avant son service et 4 heures après la fin.
+- « Autre endroit » permet d'écrire une zone absente de la liste.
+- Une tablette peut corriger la journée en cours et la précédente. Les autres sont réservées au bureau.
 
 ## Accès et sécurité
 
 | Qui | Accès | Ce qu'il peut faire |
 |---|---|---|
-| Agents | Tablette autorisée | Voir les zones, saisir et corriger la journée en cours et la précédente |
+| Agents | Tablette autorisée | Remplir le formulaire ; corriger la journée en cours et la précédente |
 | Administratrice | Nom et mot de passe | Tout voir, corriger, supprimer, exporter, sauvegarder et gérer les tablettes |
 
 - **Tablettes sans mot de passe** : l'administratrice autorise chaque appareil une fois, avec un QR code à usage unique valable 15 minutes. Un appareil inconnu ne voit que la page de connexion.
-- **Tablette perdue ou volée** : le bouton *Retirer* coupe son accès tout de suite.
+- **Tablette perdue ou volée** : *Retirer* coupe son accès tout de suite.
 - **Mot de passe réservé au bureau** : le compte est bloqué 15 minutes après 10 essais ratés.
 - **Aucun secret dans le code** : la clé du site, l'adresse de la base et le compte administrateur viennent des variables d'environnement.
 
@@ -77,7 +79,7 @@ $env:DEBUG='1'
 
 Le site s'ouvre sur http://127.0.0.1:8000, avec une base SQLite locale. `DEBUG=1` sert uniquement sur ton ordinateur, jamais en ligne.
 
-Lancer les 34 tests automatiques :
+Lancer les 39 tests automatiques :
 
 ```powershell
 .venv\Scripts\python.exe manage.py test
@@ -114,13 +116,13 @@ WampServer démarré, lance dans PowerShell, sur une seule ligne, avec tes propr
 C:\wamp64\bin\php\php8.3.28\php.exe outils\exporter_mysql.php C:\wamp64\www\registre_nettoyage_modifie2 "$env:USERPROFILE\Desktop\export_registre.json"
 ```
 
-Sur le site, connecté en administrateur, clique sur **Importer l'ancien registre** et choisis ce fichier. Fais-le **avant** toute saisie : l'import est refusé si le registre n'est pas vide.
+Sur le site, connecté en administrateur, ouvre **Réglages > Importer l'ancien registre** et choisis ce fichier. Fais-le **avant** toute saisie : l'import est refusé si le registre n'est pas vide.
 
 ### 4. Autoriser les tablettes
-Page **Tablettes** : donne un nom à la tablette, puis scanne le QR code avec elle. Tablette remplacée ou cookies effacés : *Nouveau QR code*.
+Page **Réglages > Tablettes** : donne un nom à la tablette, puis scanne le QR code avec elle. Tablette remplacée ou cookies effacés : *Nouveau QR code*.
 
 ### 5. Sauvegarder
-Page **Données** : télécharge la sauvegarde `.json` chaque semaine. Elle se restaure avec *Importer*, dans un registre vide.
+Page **Réglages > Sauvegarde et Excel** : télécharge la sauvegarde `.json` chaque semaine. Elle se restaure avec *Réglages > Importer l'ancien registre*, dans un registre vide.
 Ces fichiers contiennent des noms : ne les mets pas sur GitHub.
 
 ### Limites de l'offre gratuite de Render

@@ -1,0 +1,81 @@
+{% extends "registre/base.html" %}
+{% block titre %}Nettoyage{% endblock %}
+{% block contenu %}
+{% if retour %}<p><a href="{{ retour }}">← Retour</a></p>{% endif %}
+<h1>{% if passage %}Corriger{% else %}Nettoyage{% endif %}</h1>
+<p class="gris">{{ jour|date:"l j F"|capfirst }}</p>
+
+<form id="formulaire" data-url="{% url 'enregistrer' %}" autocomplete="off" novalidate{% if complet %} data-bureau="1"{% endif %}>
+  {% csrf_token %}
+{% if passage %}  <input type="hidden" name="id" value="{{ passage.pk }}">{% elif complet %}  <input type="hidden" name="date" value="{{ jour|date:'Y-m-d' }}">{% endif %}
+
+  <div class="question" data-requis>
+    <label for="nom">Votre nom</label>
+{% if noms %}
+    <select id="nom" name="agent_affecte" data-autre="nom-autre" data-nom>
+      <option value="">Choisir</option>
+{% for n in noms %}      <option{% if n == nom %} selected{% endif %}>{{ n }}</option>
+{% endfor %}      <option value="+">Autre nom</option>
+    </select>
+    <input type="text" id="nom-autre" name="agent_affecte" maxlength="100" aria-label="Écrire le nom" placeholder="Écrire le nom" autocapitalize="words" hidden>
+{% else %}
+    <input type="text" id="nom" name="agent_affecte" maxlength="100" autocapitalize="words">
+{% endif %}
+  </div>
+
+  <div class="question" data-requis>
+    <label for="zone">Où ?</label>
+    <select id="zone" name="zone" data-autre="zone-autre">
+      <option value="">Choisir</option>
+{% for etage, zones in etages %}
+      <optgroup label="{{ etage }}">
+{% for z in zones %}        <option{% if z == zone %} selected{% endif %}>{{ z }}</option>
+{% endfor %}      </optgroup>
+{% endfor %}
+      <option value="+"{% if autre_zone %} selected{% endif %}>Autre endroit</option>
+    </select>
+    <input type="text" id="zone-autre" name="zone" maxlength="100" aria-label="Écrire l’endroit" placeholder="Écrire l’endroit" value="{{ autre_zone }}" hidden>
+  </div>
+
+  <fieldset class="question" data-requis data-sauf="probleme">
+    <legend>Travail fait</legend>
+{% for tache, cochee in taches %}
+    <label class="cocher"><input type="checkbox" name="taches" value="{{ tache }}"{% if cochee %} checked{% endif %} data-liste> {{ tache }}</label>
+{% endfor %}
+  </fieldset>
+
+  <fieldset class="question">
+    <legend>Équipe</legend>
+    <div class="cote">
+{% for e in equipes %}
+      <label class="cocher"><input type="radio" name="equipe" value="{{ e }}"{% if e == equipe %} checked{% endif %}> {{ e }}</label>
+{% endfor %}
+    </div>
+  </fieldset>
+{% if complet %}
+  <div class="deux">
+    <div class="question"><label for="debut">Début</label><input type="time" id="debut" name="heure_debut" value="{{ passage.heure_debut|time:'H:i' }}"></div>
+    <div class="question"><label for="fin">Fin</label><input type="time" id="fin" name="heure_fin" value="{{ passage.heure_fin|time:'H:i' }}"></div>
+  </div>
+{% endif %}
+  <div class="question">
+    <label for="probleme">Un problème ? <small>(si oui, écrire ici)</small></label>
+    <input type="text" id="probleme" name="observation" value="{{ passage.observation }}">
+  </div>
+
+  <p class="message error" id="erreur" role="alert" hidden></p>
+  <button type="submit" class="principal">Enregistrer</button>
+</form>
+{% if passage and user.is_staff %}
+<form method="post" action="{% url 'supprimer_passage' passage.pk %}" data-question="Supprimer cette ligne ?">{% csrf_token %}<button type="submit" class="lien">Supprimer cette ligne</button></form>
+{% endif %}
+
+{% if faits %}
+<h2>Déjà fait</h2>
+<table>
+{% for p in faits %}
+  <tr><td>{{ p.zone }}</td><td>{{ p.agent_affecte }}</td><td>{{ p.heure_fin|time:"H:i" }}</td><td class="court"><a href="{% url 'passage' p.pk %}" aria-label="Corriger : {{ p.zone }}">Corriger</a></td></tr>
+{% endfor %}
+</table>
+{% endif %}
+{% endblock %}
