@@ -6,9 +6,9 @@ Application web pour suivre le nettoyage de l'Hôpital Al Shifa (Djibouti), assu
 
 ## Manuel et vidéo
 
-[<img src="docs/captures/tutoriel.png" alt="Voir la vidéo" width="560">](docs/tutoriel.mp4)
+https://github.com/user-attachments/assets/3b2a6ddd-9e3f-4eeb-af23-45322be5e9f1
 
-- **[Vidéo tutoriel](docs/tutoriel.mp4)** (3 min 13, voix en français) : le formulaire des agents, puis le travail du bureau
+- **Vidéo tutoriel** (3 min 13, voix en français) : le formulaire des agents, puis le travail du bureau. [Télécharger la vidéo](docs/tutoriel.mp4)
 - **[Manuel d'utilisation](docs/manuel-utilisation.pdf)** (PDF) : les pages des agents peuvent être imprimées et affichées près de la tablette
 
 ## Le formulaire des agents
